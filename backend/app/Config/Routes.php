@@ -31,3 +31,36 @@ $routes->get(
     'DashboardController::admin',
     ['filter' => 'admin']
 );
+
+// ==========================================
+// CERTICHAIN - MANAJEMEN SERTIFIKAT
+// Khusus administrator
+// ==========================================
+
+$routes->group('admin/certificates', ['filter' => 'admin'], static function ($routes) {
+
+    // Menampilkan seluruh sertifikat.
+    $routes->get('/', 'CertificateController::index');
+
+    // Formulir penerbitan sertifikat.
+    $routes->get('create', 'CertificateController::create');
+
+    // Menyimpan sertifikat baru.
+    $routes->post('/', 'CertificateController::store');
+
+    // Detail sertifikat.
+    $routes->get('(:num)', 'CertificateController::show/$1');
+
+    // Formulir edit sertifikat.
+    $routes->get('(:num)/edit', 'CertificateController::edit/$1');
+
+    // Memperbarui informasi sertifikat.
+    $routes->post('(:num)', 'CertificateController::update/$1');
+
+    // Mencabut sertifikat.
+    $routes->post('(:num)/revoke', 'CertificateController::revoke/$1');
+
+    // Download dokumen PDF.
+    $routes->get('(:num)/download', 'CertificateController::download/$1');
+
+});

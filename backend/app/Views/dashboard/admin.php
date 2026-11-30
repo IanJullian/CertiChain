@@ -451,17 +451,17 @@ $userInitial = strtoupper(substr(trim($userName), 0, 1));
             Dashboard
         </a>
 
-        <a href="#certificates">
+        <a href="/admin/certificates">
             <span class="menu-icon">▤</span>
             Kelola Sertifikat
         </a>
 
-        <a href="#users">
+        <a href="/admin/users">
             <span class="menu-icon">♙</span>
             Data Pengguna
         </a>
 
-        <a href="#blockchain">
+        <a href="/admin/blockchain">
             <span class="menu-icon">⛓</span>
             Monitoring Blockchain
         </a>
