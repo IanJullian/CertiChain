@@ -22,19 +22,51 @@ class BlockchainApiService
     }
 
     /**
+     * Memvalidasi kode sertifikat.
+     */
+    private function validateCertificateCode(string $code): string
+    {
+        $code = trim($code);
+
+        if (! preg_match('/\A[A-Za-z0-9_-]{1,50}\z/', $code)) {
+            throw new RuntimeException(
+                'Format kode sertifikat tidak valid.'
+            );
+        }
+
+        return $code;
+    }
+
+    /**
+     * Menormalisasi hash SHA-256.
+     */
+    private function normalizeDocumentHash(string $hash): string
+    {
+        $hash = strtolower(trim($hash));
+
+        if (! preg_match('/\A[a-f0-9]{64}\z/', $hash)) {
+            throw new RuntimeException(
+                'Format hash dokumen tidak valid.'
+            );
+        }
+
+        return $hash;
+    }
+
+    /**
      * Mendaftarkan sertifikat ke blockchain.
      */
     public function issueCertificate(
         string $certificateCode,
         string $documentHash
     ): array {
-        $documentHash = strtolower(trim($documentHash));
+        $certificateCode = $this->validateCertificateCode(
+            $certificateCode
+        );
 
-        if (! preg_match('/^[a-f0-9]{64}$/', $documentHash)) {
-            throw new RuntimeException(
-                'Format hash dokumen tidak valid.'
-            );
-        }
+        $documentHash = $this->normalizeDocumentHash(
+            $documentHash
+        );
 
         $result = $this->sendRequest(
             '/api/certificates/issue',
@@ -50,11 +82,39 @@ class BlockchainApiService
     }
 
     /**
+     * Memverifikasi sertifikat langsung melalui smart contract.
+     */
+    public function verifyCertificate(
+        string $certificateCode,
+        string $documentHash
+    ): array {
+        $certificateCode = $this->validateCertificateCode(
+            $certificateCode
+        );
+
+        $documentHash = $this->normalizeDocumentHash(
+            $documentHash
+        );
+
+        return $this->sendRequest(
+            '/api/certificates/verify',
+            [
+                'certificateCode' => $certificateCode,
+                'documentHash' => '0x' . $documentHash,
+            ]
+        );
+    }
+
+    /**
      * Mencabut sertifikat melalui smart contract.
      */
     public function revokeCertificate(
         string $certificateCode
     ): array {
+        $certificateCode = $this->validateCertificateCode(
+            $certificateCode
+        );
+
         $result = $this->sendRequest(
             '/api/certificates/revoke',
             [
@@ -80,8 +140,6 @@ class BlockchainApiService
             );
         }
 
-        // Membuat HTTP client CodeIgniter.
-        // Argumen kedua tidak perlu diisi.
         try {
             $client = Services::curlrequest([
                 'timeout' => 130,
@@ -119,7 +177,6 @@ class BlockchainApiService
             );
         }
 
-        // Memeriksa HTTP response.
         $statusCode = $response->getStatusCode();
 
         try {
@@ -129,6 +186,7 @@ class BlockchainApiService
                 512,
                 JSON_THROW_ON_ERROR
             );
+
         } catch (Throwable $exception) {
             log_message(
                 'error',
@@ -149,19 +207,17 @@ class BlockchainApiService
             );
         }
 
-        // Memeriksa HTTP status.
         if ($statusCode < 200 || $statusCode >= 300) {
-            $message = $result['message']
-                ?? 'Blockchain API menolak permintaan.';
-
-            throw new RuntimeException($message);
+            throw new RuntimeException(
+                $result['message']
+                ?? 'Blockchain API menolak permintaan.'
+            );
         }
 
-        // Memastikan API menyatakan operasi berhasil.
         if (($result['success'] ?? false) !== true) {
             throw new RuntimeException(
                 $result['message']
-                ?? 'Transaksi blockchain gagal.'
+                ?? 'Operasi blockchain gagal.'
             );
         }
 
@@ -179,7 +235,7 @@ class BlockchainApiService
         if (
             ($result['blockchainStatus'] ?? '') !== 'confirmed'
             || ! is_string($transactionHash)
-            || ! preg_match('/^0x[a-fA-F0-9]{64}$/', $transactionHash)
+            || ! preg_match('/\A0x[a-fA-F0-9]{64}\z/', $transactionHash)
         ) {
             throw new RuntimeException(
                 'Transaksi blockchain belum terkonfirmasi.'

@@ -6,26 +6,51 @@ use CodeIgniter\Router\RouteCollection;
  * @var RouteCollection $routes
  */
 
-// Halaman utama diarahkan ke login.
+// ==========================================
+// HALAMAN UTAMA
+// ==========================================
+
 $routes->get('/', static function () {
     return redirect()->to('/login');
 });
 
-// Autentikasi pengguna.
-$routes->match(['get', 'post'], 'login', 'AuthController::login');
-$routes->match(['get', 'post'], 'register', 'AuthController::register');
+// ==========================================
+// AUTENTIKASI PENGGUNA
+// ==========================================
+
+$routes->match(['GET', 'POST'], 'login', 'AuthController::login');
+$routes->match(['GET', 'POST'], 'register', 'AuthController::register');
 $routes->post('logout', 'AuthController::logout');
 
-// Dashboard pengguna.
-// Hanya dapat diakses setelah login.
+// ==========================================
+// VERIFIKASI SERTIFIKAT PUBLIK
+// Tidak membutuhkan login
+// ==========================================
+
+$routes->get(
+    'verify',
+    'PublicVerificationController::index'
+);
+
+$routes->post(
+    'verify',
+    'PublicVerificationController::verify'
+);
+
+// ==========================================
+// DASHBOARD PENGGUNA
+// ==========================================
+
 $routes->get(
     'dashboard',
     'DashboardController::index',
     ['filter' => 'auth']
 );
 
-// Dashboard administrator.
-// Hanya dapat diakses oleh akun dengan role admin.
+// ==========================================
+// DASHBOARD ADMINISTRATOR
+// ==========================================
+
 $routes->get(
     'admin/dashboard',
     'DashboardController::admin',
@@ -63,6 +88,6 @@ $routes->group('admin/certificates', ['filter' => 'admin'], static function ($ro
     // Download dokumen PDF.
     $routes->get('(:num)/download', 'CertificateController::download/$1');
 
+    // Sinkronisasi blockchain.
     $routes->post('(:num)/sync', 'CertificateController::sync/$1');
-
 });
