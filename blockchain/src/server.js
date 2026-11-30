@@ -214,7 +214,10 @@ function validateCertificateCode(value) {
 }
 
 function normalizeDocumentHash(value) {
-    if (typeof value !== "string") {
+    if (
+        typeof value !== "string" ||
+        value.trim() === ""
+    ) {
         throw new ApiError(
             400,
             "Hash dokumen wajib diisi."
