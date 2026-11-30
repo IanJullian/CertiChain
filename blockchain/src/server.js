@@ -666,6 +666,7 @@ async function revokeCertificate(body) {
 // 11. HTTP SERVER
 // ==================================================
 
+
 const server = http.createServer(async (request, response) => {
     try {
         const url = new URL(
@@ -699,6 +700,7 @@ const server = http.createServer(async (request, response) => {
             });
         }
 
+        // Endpoint transaksi hanya menerima POST.
         if (request.method !== "POST") {
             return sendJson(response, 405, {
                 success: false,
@@ -706,6 +708,21 @@ const server = http.createServer(async (request, response) => {
             });
         }
 
+        // Validasi Content-Type.
+        const contentType = request.headers["content-type"] || "";
+
+        if (
+            !/^application\/json(?:\s*;|$)/i.test(
+                contentType.trim()
+            )
+        ) {
+            return sendJson(response, 415, {
+                success: false,
+                message: "Content-Type harus application/json.",
+            });
+        }
+
+        // Baca dan validasi JSON.
         const body = await readJsonBody(request);
 
         let result;
