@@ -63,4 +63,6 @@ $routes->group('admin/certificates', ['filter' => 'admin'], static function ($ro
     // Download dokumen PDF.
     $routes->get('(:num)/download', 'CertificateController::download/$1');
 
+    $routes->post('(:num)/sync', 'CertificateController::sync/$1');
+
 });

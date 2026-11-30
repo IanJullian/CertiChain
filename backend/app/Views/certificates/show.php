@@ -1,9 +1,24 @@
 <?php
+
 $certificate = $certificate ?? [];
-$certificateCode = $certificate['certificate_code'];
-$isActive = $certificate['certificate_status'] === 'active';
-$isConfirmed = $certificate['blockchain_status'] === 'confirmed';
-$canEdit = ! $isConfirmed && $isActive;
+
+$certificateId = (int) ($certificate['id'] ?? 0);
+$certificateCode = $certificate['certificate_code'] ?? '-';
+$blockchainStatus = $certificate['blockchain_status'] ?? 'pending';
+
+$isActive = ($certificate['certificate_status'] ?? '') === 'active';
+$isConfirmed = $blockchainStatus === 'confirmed';
+
+$canEdit = $isActive && in_array(
+    $blockchainStatus,
+    ['pending', 'failed'],
+    true
+);
+
+$canSync = $canEdit;
+
+$canRevoke = $isActive && $isConfirmed;
+
 ?>
 
 <!DOCTYPE html>
@@ -141,6 +156,11 @@ $canEdit = ! $isConfirmed && $isActive;
             color: #92400e;
         }
 
+        .failed {
+            background: #fee2e2;
+            color: #b91c1c;
+        }
+
         .hash-copy {
             padding: 6px 11px;
             border: 1px solid #cbd5e1;
@@ -165,6 +185,17 @@ $canEdit = ! $isConfirmed && $isActive;
             line-height: 1.7;
         }
 
+        .blockchain-error {
+            padding: 14px;
+            border: 1px solid #fecaca;
+            border-radius: 9px;
+            background: #fef2f2;
+            color: #991b1b;
+            font-size: 12px;
+            line-height: 1.7;
+            overflow-wrap: anywhere;
+        }
+
         .action-area {
             display: flex;
             flex-wrap: wrap;
@@ -173,7 +204,19 @@ $canEdit = ! $isConfirmed && $isActive;
             margin-top: 25px;
         }
 
+        .action-area form {
+            margin: 0;
+        }
+
+        .action-area .btn {
+            white-space: nowrap;
+        }
+
         @media(max-width: 576px) {
+            .main-content {
+                padding: 25px 16px;
+            }
+
             .detail-card {
                 padding: 18px;
             }
@@ -190,8 +233,14 @@ $canEdit = ! $isConfirmed && $isActive;
             .action-area button {
                 width: 100%;
             }
+
+            .action-area form {
+                width: 100%;
+            }
         }
     </style>
+
+    <link rel="stylesheet" href="/assets/css/app.css">
 </head>
 
 <body>
@@ -199,21 +248,32 @@ $canEdit = ! $isConfirmed && $isActive;
 <main class="main-content">
 
     <div class="page-heading">
-        <a href="<?= site_url('admin/certificates') ?>"
-           class="text-decoration-none text-secondary small">
+        <a
+            href="<?= esc(site_url('admin/certificates'), 'attr') ?>"
+            class="btn btn-sm btn-outline-secondary mb-2"
+        >
             ← Kembali ke Daftar Sertifikat
         </a>
 
         <h1>Detail Sertifikat</h1>
-        <p>Informasi lengkap dan status integritas sertifikat digital.</p>
+
+        <p>
+            Informasi lengkap dan status integritas sertifikat digital.
+        </p>
     </div>
 
     <section class="detail-card">
 
+        <!-- HEADER SERTIFIKAT -->
         <div class="detail-heading">
             <div>
-                <h2><?= esc($certificate['certificate_title']) ?></h2>
-                <p>Kode: <?= esc($certificateCode) ?></p>
+                <h2>
+                    <?= esc($certificate['certificate_title'] ?? '-') ?>
+                </h2>
+
+                <p>
+                    Kode: <?= esc($certificateCode) ?>
+                </p>
             </div>
 
             <span class="status-badge <?= $isActive ? 'active' : 'revoked' ?>">
@@ -221,12 +281,18 @@ $canEdit = ! $isConfirmed && $isActive;
             </span>
         </div>
 
-        <h3 class="section-heading">Informasi Sertifikat</h3>
+        <!-- INFORMASI SERTIFIKAT -->
+        <h3 class="section-heading">
+            Informasi Sertifikat
+        </h3>
 
         <div class="row">
+
             <div class="col-md-6">
+
                 <div class="detail-item">
                     <span class="detail-label">Kode Sertifikat</span>
+
                     <div class="detail-value">
                         <?= esc($certificateCode) ?>
                     </div>
@@ -234,49 +300,62 @@ $canEdit = ! $isConfirmed && $isActive;
 
                 <div class="detail-item">
                     <span class="detail-label">Nama Penerima</span>
+
                     <div class="detail-value">
-                        <?= esc($certificate['recipient_name']) ?>
+                        <?= esc($certificate['recipient_name'] ?? '-') ?>
                     </div>
                 </div>
 
                 <div class="detail-item">
                     <span class="detail-label">Judul Sertifikat</span>
+
                     <div class="detail-value">
-                        <?= esc($certificate['certificate_title']) ?>
+                        <?= esc($certificate['certificate_title'] ?? '-') ?>
                     </div>
                 </div>
+
             </div>
 
             <div class="col-md-6">
+
                 <div class="detail-item">
                     <span class="detail-label">Tanggal Penerbitan</span>
+
                     <div class="detail-value">
-                        <?= esc($certificate['issue_date']) ?>
+                        <?= esc($certificate['issue_date'] ?? '-') ?>
                     </div>
                 </div>
 
                 <div class="detail-item">
                     <span class="detail-label">ID Penerbit</span>
+
                     <div class="detail-value">
-                        <?= esc($certificate['issued_by']) ?>
+                        <?= esc($certificate['issued_by'] ?? '-') ?>
                     </div>
                 </div>
 
                 <div class="detail-item">
                     <span class="detail-label">Status Sertifikat</span>
+
                     <div class="detail-value">
                         <?= $isActive ? 'Aktif' : 'Dicabut' ?>
                     </div>
                 </div>
+
             </div>
+
         </div>
 
-        <h3 class="section-heading">Informasi Dokumen</h3>
+        <!-- INFORMASI DOKUMEN -->
+        <h3 class="section-heading">
+            Informasi Dokumen
+        </h3>
 
         <div class="detail-item">
             <span class="detail-label">Nama File Tersimpan</span>
+
             <div class="detail-value">
-                <?= esc($certificate['file_path']) ?>
+                <?= esc($certificate['file_path'] ?? '-') ?>
             </div>
         </div>
 
@@ -284,85 +363,174 @@ $canEdit = ! $isConfirmed && $isActive;
             <span class="detail-label">Hash SHA-256</span>
 
             <div class="d-flex flex-wrap align-items-start gap-2">
-                <code class="hash-value flex-grow-1" id="fileHash"><?= esc($certificate['file_hash']) ?></code>
 
-                <button
-                    type="button"
-                    class="hash-copy"
-                    onclick="copyHash()"
-                >
-                    Salin Hash
-                </button>
+                <code class="hash-value flex-grow-1" id="fileHash"><?= esc($certificate['file_hash'] ?? '-') ?></code>
+
+                <?php if (! empty($certificate['file_hash'])): ?>
+                    <button
+                        type="button"
+                        class="hash-copy"
+                        onclick="copyHash()"
+                    >
+                        Salin Hash
+                    </button>
+                <?php endif; ?>
+
             </div>
         </div>
 
-        <h3 class="section-heading">Informasi Blockchain</h3>
+        <!-- INFORMASI BLOCKCHAIN -->
+        <h3 class="section-heading">
+            Informasi Blockchain
+        </h3>
 
         <div class="detail-item">
             <span class="detail-label">Status Blockchain</span>
 
             <?php if ($isConfirmed): ?>
-                <span class="status-badge confirmed">Tercatat</span>
-            <?php elseif ($certificate['blockchain_status'] === 'failed'): ?>
-                <span class="status-badge revoked">Gagal</span>
+
+                <span class="status-badge confirmed">
+                    Tercatat
+                </span>
+
+            <?php elseif ($blockchainStatus === 'failed'): ?>
+
+                <span class="status-badge failed">
+                    Gagal
+                </span>
+
             <?php else: ?>
-                <span class="status-badge pending">Menunggu Integrasi</span>
+
+                <span class="status-badge pending">
+                    Menunggu Integrasi
+                </span>
+
             <?php endif; ?>
         </div>
 
         <div class="detail-item">
-            <span class="detail-label">Transaction Hash</span>
-            <div class="detail-value">
-                <?= $certificate['transaction_hash']
-                    ? esc($certificate['transaction_hash'])
-                    : 'Belum tersedia' ?>
-            </div>
+            <span class="detail-label">
+                Transaction Hash Penerbitan
+            </span>
+
+            <?php if (! empty($certificate['transaction_hash'])): ?>
+
+                <code class="hash-value">
+                    <?= esc($certificate['transaction_hash']) ?>
+                </code>
+
+            <?php else: ?>
+
+                <div class="detail-value">
+                    Belum tersedia
+                </div>
+
+            <?php endif; ?>
         </div>
+
+        <div class="detail-item">
+            <span class="detail-label">
+                Transaction Hash Pencabutan
+            </span>
+
+            <?php if (! empty($certificate['revocation_transaction_hash'])): ?>
+
+                <code class="hash-value">
+                    <?= esc($certificate['revocation_transaction_hash']) ?>
+                </code>
+
+            <?php else: ?>
+
+                <div class="detail-value">
+                    Belum ada transaksi pencabutan
+                </div>
+
+            <?php endif; ?>
+        </div>
+
+        <?php if (! empty($certificate['blockchain_error'])): ?>
+
+            <div class="blockchain-error mt-3">
+                <strong>Informasi kegagalan blockchain</strong><br>
+                <?= esc($certificate['blockchain_error']) ?>
+            </div>
+
+        <?php endif; ?>
 
         <div class="security-note mt-4">
             <strong>Informasi Integritas Dokumen</strong><br>
-            Hash SHA-256 di atas dihasilkan dari file PDF yang
-            disimpan oleh sistem. Pencocokan terhadap catatan
-            blockchain akan tersedia setelah smart contract
-            diintegrasikan.
+
+            Hash SHA-256 dihasilkan dari file PDF yang disimpan oleh
+            sistem. Setelah sertifikat tercatat di blockchain,
+            hash tersebut dapat dibandingkan dengan hash dokumen
+            yang tersimpan pada smart contract untuk memeriksa
+            integritas sertifikat.
         </div>
 
+        <!-- AKSI SERTIFIKAT -->
         <div class="action-area">
 
             <a
-                href="<?= site_url('admin/certificates/' . $certificate['id'] . '/download') ?>"
+                href="<?= esc(site_url('admin/certificates/' . $certificateId . '/download'), 'attr') ?>"
                 class="btn btn-outline-primary btn-sm px-3"
             >
                 Download PDF
             </a>
 
             <?php if ($canEdit): ?>
+
                 <a
-                    href="<?= site_url('admin/certificates/' . $certificate['id'] . '/edit') ?>"
+                    href="<?= esc(site_url('admin/certificates/' . $certificateId . '/edit'), 'attr') ?>"
                     class="btn btn-outline-secondary btn-sm px-3"
                 >
                     Edit Informasi
                 </a>
 
+            <?php endif; ?>
+
+            <?php if ($canSync): ?>
+
                 <form
-                    action="<?= site_url('admin/certificates/' . $certificate['id'] . '/revoke') ?>"
-                    method="POST"
-                    onsubmit="return confirm('Apakah kamu yakin ingin mencabut sertifikat ini?')"
+                    action="<?= esc(site_url('admin/certificates/' . $certificateId . '/sync'), 'attr') ?>"
+                    method="post"
+                    onsubmit="return confirm('Sinkronkan sertifikat ini dengan blockchain?');"
                 >
                     <?= csrf_field() ?>
 
-                    <button type="submit" class="btn btn-danger btn-sm px-3">
+                    <button
+                        type="submit"
+                        class="btn btn-success btn-sm px-3"
+                    >
+                        Sinkronkan Blockchain
+                    </button>
+                </form>
+
+            <?php endif; ?>
+
+            <?php if ($canRevoke): ?>
+
+                <form
+                    action="<?= esc(site_url('admin/certificates/' . $certificateId . '/revoke'), 'attr') ?>"
+                    method="post"
+                    onsubmit="return confirm('PERINGATAN: Pencabutan sertifikat akan dicatat secara permanen di blockchain dan tidak dapat dibatalkan. Apakah kamu yakin ingin melanjutkan?');"
+                >
+                    <?= csrf_field() ?>
+
+                    <button
+                        type="submit"
+                        class="btn btn-danger btn-sm px-3"
+                    >
                         Cabut Sertifikat
                     </button>
                 </form>
+
             <?php endif; ?>
 
         </div>
 
     </section>
 
-    <footer class="text-center text-secondary mt-4"
-            style="font-size: 11px;">
+    <footer class="text-center text-secondary mt-4" style="font-size: 11px;">
         © 2026 CertiChain · Digital Certificate Verification System
     </footer>
 
@@ -370,13 +538,20 @@ $canEdit = ! $isConfirmed && $isActive;
 
 <script>
     async function copyHash() {
-        const hash = document.getElementById('fileHash').textContent.trim();
+        const hash = document
+            .getElementById('fileHash')
+            .textContent
+            .trim();
 
         try {
             await navigator.clipboard.writeText(hash);
+
             alert('Hash SHA-256 berhasil disalin.');
+
         } catch (error) {
-            alert('Tidak dapat menyalin hash. Silakan salin secara manual.');
+            alert(
+                'Tidak dapat menyalin hash. Silakan salin secara manual.'
+            );
         }
     }
 </script>

@@ -129,6 +129,7 @@ $certificate = $certificate ?? ($cert ?? []);
             }
         }
     </style>
+    <link rel="stylesheet" href="/assets/css/app.css">
 </head>
 
 <body>
@@ -136,8 +137,8 @@ $certificate = $certificate ?? ($cert ?? []);
 <main class="main-content">
 
     <div class="page-heading">
-        <a href="<?= site_url('admin/certificates') ?>"
-           class="text-decoration-none text-secondary small">
+        <a href="<?= esc(site_url('admin/certificates'), 'attr') ?>"
+           class="btn btn-sm btn-outline-secondary mb-2">
             ← Kembali ke Daftar Sertifikat
         </a>
 

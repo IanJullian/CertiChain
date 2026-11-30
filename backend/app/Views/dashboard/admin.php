@@ -426,6 +426,7 @@
             }
         }
     </style>
+    <link rel="stylesheet" href="/assets/css/app.css">
 </head>
 
 <body>
@@ -438,7 +439,7 @@ $userInitial = strtoupper(substr(trim($userName), 0, 1));
 
 <aside class="sidebar">
 
-    <a href="/admin/dashboard" class="brand">
+    <a href="<?= esc(site_url('admin/dashboard'), 'attr') ?>" class="brand">
         <span class="brand-icon">⛓</span>
         CertiChain
     </a>
@@ -446,22 +447,22 @@ $userInitial = strtoupper(substr(trim($userName), 0, 1));
     <div class="menu-label">Administrator</div>
 
     <nav class="sidebar-menu">
-        <a href="/admin/dashboard" class="active">
+        <a href="<?= esc(site_url('admin/dashboard'), 'attr') ?>" class="active">
             <span class="menu-icon">⌂</span>
             Dashboard
         </a>
 
-        <a href="/admin/certificates">
+        <a href="<?= esc(site_url('admin/certificates'), 'attr') ?>">
             <span class="menu-icon">▤</span>
             Kelola Sertifikat
         </a>
 
-        <a href="/admin/users">
+        <a href="<?= esc(site_url('admin/dashboard#users'), 'attr') ?>">
             <span class="menu-icon">♙</span>
             Data Pengguna
         </a>
 
-        <a href="/admin/blockchain">
+        <a href="<?= esc(site_url('admin/dashboard#blockchain'), 'attr') ?>">
             <span class="menu-icon">⛓</span>
             Monitoring Blockchain
         </a>
@@ -476,7 +477,7 @@ $userInitial = strtoupper(substr(trim($userName), 0, 1));
             </div>
         </div>
 
-        <form action="/logout" method="POST">
+        <form action="<?= esc(site_url('logout'), 'attr') ?>" method="POST">
             <?= csrf_field() ?>
             <button type="submit" class="logout-button">
                 ↪ &nbsp; Keluar dari Akun

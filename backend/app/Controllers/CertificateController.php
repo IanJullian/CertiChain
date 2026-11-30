@@ -2,6 +2,7 @@
 
 namespace App\Controllers;
 
+use App\Libraries\BlockchainApiService;
 use App\Models\CertificateModel;
 use Throwable;
 
@@ -32,7 +33,8 @@ class CertificateController extends BaseController
     }
 
     /**
-     * Menyimpan sertifikat baru dan menghasilkan hash SHA-256.
+     * Menyimpan sertifikat ke MySQL dan mendaftarkannya
+     * ke blockchain.
      */
     public function store()
     {
@@ -101,8 +103,8 @@ class CertificateController extends BaseController
 
         // Pemeriksaan MIME dan ekstensi berdasarkan isi file.
         if (
-            $file->getMimeType() !== 'application/pdf' ||
-            strtolower((string) $file->guessExtension()) !== 'pdf'
+            $file->getMimeType() !== 'application/pdf'
+            || strtolower((string) $file->guessExtension()) !== 'pdf'
         ) {
             return redirect()
                 ->back()
@@ -133,9 +135,9 @@ class CertificateController extends BaseController
             . 'certificates';
 
         if (
-            ! is_dir($uploadDirectory) &&
-            ! mkdir($uploadDirectory, 0750, true) &&
             ! is_dir($uploadDirectory)
+            && ! mkdir($uploadDirectory, 0750, true)
+            && ! is_dir($uploadDirectory)
         ) {
             return redirect()
                 ->back()
@@ -143,7 +145,7 @@ class CertificateController extends BaseController
                 ->with('error', 'Direktori penyimpanan gagal dibuat.');
         }
 
-        // Nama file dibuat secara acak, bukan menggunakan nama asli.
+        // Nama file dibuat secara acak.
         $fileName = bin2hex(random_bytes(16)) . '.pdf';
 
         $filePath = $uploadDirectory
@@ -163,7 +165,7 @@ class CertificateController extends BaseController
                 ->with('error', 'Dokumen gagal disimpan ke server.');
         }
 
-        // Menghasilkan hash SHA-256 dari file yang sudah disimpan.
+        // Menghasilkan hash SHA-256.
         $fileHash = hash_file('sha256', $filePath);
 
         if ($fileHash === false) {
@@ -177,7 +179,7 @@ class CertificateController extends BaseController
 
         $certificateModel = new CertificateModel();
 
-        // Membuat kode sertifikat unik secara otomatis.
+        // Membuat kode sertifikat unik.
         do {
             $certificateCode = 'CERT-'
                 . date('Ymd')
@@ -187,10 +189,9 @@ class CertificateController extends BaseController
             $existingCertificate = $certificateModel
                 ->where('certificate_code', $certificateCode)
                 ->first();
-
         } while ($existingCertificate !== null);
 
-        // Menyimpan data sertifikat ke database.
+        // Menyimpan data awal ke MySQL.
         $certificateData = [
             'certificate_code' => $certificateCode,
             'recipient_name' => trim(
@@ -203,7 +204,9 @@ class CertificateController extends BaseController
             'file_path' => $fileName,
             'file_hash' => $fileHash,
             'transaction_hash' => null,
+            'revocation_transaction_hash' => null,
             'blockchain_status' => 'pending',
+            'blockchain_error' => null,
             'certificate_status' => 'active',
             'issued_by' => session()->get('user_id'),
         ];
@@ -219,6 +222,9 @@ class CertificateController extends BaseController
                     ->withInput()
                     ->with('error', 'Data sertifikat gagal disimpan.');
             }
+
+            $certificateId = (int) $certificateModel->getInsertID();
+
         } catch (Throwable $exception) {
             @unlink($filePath);
 
@@ -232,15 +238,193 @@ class CertificateController extends BaseController
                 ->with('error', 'Terjadi kesalahan saat menyimpan sertifikat.');
         }
 
+        if ($certificateId <= 0) {
+            log_message(
+                'critical',
+                'Sertifikat {code} tersimpan, tetapi ID database tidak dapat diperoleh.',
+                ['code' => $certificateCode]
+            );
+
+            return redirect()
+                ->to('/admin/certificates')
+                ->with('error', 'Data sertifikat tersimpan, tetapi proses lanjutan memerlukan pemeriksaan administrator.');
+        }
+
+        // Mengirim hash SHA-256 ke blockchain.
+        try {
+            $blockchainService = new BlockchainApiService();
+
+            $blockchainResult = $blockchainService->issueCertificate(
+                $certificateCode,
+                $fileHash
+            );
+
+        } catch (Throwable $exception) {
+            $errorMessage = substr($exception->getMessage(), 0, 5000);
+
+            $certificateModel->update($certificateId, [
+                'blockchain_status' => 'failed',
+                'blockchain_error' => $errorMessage,
+            ]);
+
+            log_message('error', 'Penerbitan blockchain gagal untuk {code}: {message}', [
+                'code' => $certificateCode,
+                'message' => $exception->getMessage(),
+            ]);
+
+            return redirect()
+                ->to('/admin/certificates')
+                ->with('error', 'Sertifikat tersimpan di aplikasi, tetapi pencatatan blockchain belum berhasil dikonfirmasi. Silakan lakukan sinkronisasi ulang.');
+        }
+
+        // Memperbarui data setelah transaksi dikonfirmasi.
+        $databaseUpdated = $certificateModel->update($certificateId, [
+            'transaction_hash' => $blockchainResult['transactionHash'],
+            'blockchain_status' => 'confirmed',
+            'blockchain_error' => null,
+        ]);
+
+        if ($databaseUpdated === false) {
+            log_message(
+                'critical',
+                'Transaksi blockchain {hash} untuk {code} telah dikonfirmasi, tetapi database gagal diperbarui.',
+                [
+                    'hash' => $blockchainResult['transactionHash'],
+                    'code' => $certificateCode,
+                ]
+            );
+
+            return redirect()
+                ->to('/admin/certificates')
+                ->with('error', 'Transaksi sertifikat sudah dikonfirmasi di blockchain, tetapi pembaruan database gagal. Diperlukan pemeriksaan administrator.');
+        }
+
         return redirect()
             ->to('/admin/certificates')
-            ->with('success', 'Sertifikat berhasil diterbitkan. Hash SHA-256 berhasil dibuat.');
+            ->with('success', 'Sertifikat berhasil diterbitkan dan tercatat di blockchain.');
+    }
+
+    /**
+     * Sinkronisasi ulang sertifikat pending atau failed ke blockchain.
+     */
+    public function sync(int $id)
+    {
+        $certificateModel = new CertificateModel();
+
+        $certificate = $certificateModel->find($id);
+
+        if (! $certificate) {
+            return redirect()
+                ->to('/admin/certificates')
+                ->with('error', 'Sertifikat tidak ditemukan.');
+        }
+
+        if ($certificate['certificate_status'] === 'revoked') {
+            return redirect()
+                ->to('/admin/certificates')
+                ->with('error', 'Sertifikat yang sudah dicabut tidak dapat disinkronkan.');
+        }
+
+        if ($certificate['blockchain_status'] === 'confirmed') {
+            return redirect()
+                ->to('/admin/certificates')
+                ->with('error', 'Sertifikat sudah tercatat di blockchain.');
+        }
+
+        if (! in_array($certificate['blockchain_status'], ['pending', 'failed'], true)) {
+            return redirect()
+                ->to('/admin/certificates')
+                ->with('error', 'Status blockchain sertifikat tidak dapat diproses.');
+        }
+
+        // Pastikan nama file sesuai pola penyimpanan aplikasi.
+        $fileName = (string) $certificate['file_path'];
+
+        if (! preg_match('/\A[a-f0-9]{32}\.pdf\z/i', $fileName)) {
+            return redirect()
+                ->to('/admin/certificates')
+                ->with('error', 'Nama file sertifikat tidak valid.');
+        }
+
+        $filePath = WRITEPATH
+            . 'uploads'
+            . DIRECTORY_SEPARATOR
+            . 'certificates'
+            . DIRECTORY_SEPARATOR
+            . $fileName;
+
+        if (! is_file($filePath)) {
+            return redirect()
+                ->to('/admin/certificates')
+                ->with('error', 'File PDF sertifikat tidak ditemukan.');
+        }
+
+        // Memastikan file belum berubah sejak hash dibuat.
+        $actualHash = hash_file('sha256', $filePath);
+        $storedHash = strtolower((string) $certificate['file_hash']);
+
+        if (
+            $actualHash === false
+            || ! preg_match('/\A[a-f0-9]{64}\z/', $storedHash)
+            || ! hash_equals($storedHash, strtolower($actualHash))
+        ) {
+            return redirect()
+                ->to('/admin/certificates')
+                ->with('error', 'Hash PDF tidak cocok. Sinkronisasi dibatalkan untuk menjaga integritas dokumen.');
+        }
+
+        // Mengirim ulang hash dokumen ke blockchain.
+        try {
+            $blockchainService = new BlockchainApiService();
+
+            $blockchainResult = $blockchainService->issueCertificate(
+                $certificate['certificate_code'],
+                $storedHash
+            );
+
+        } catch (Throwable $exception) {
+            $certificateModel->update($id, [
+                'blockchain_status' => 'failed',
+                'blockchain_error' => substr($exception->getMessage(), 0, 5000),
+            ]);
+
+            log_message('error', 'Sinkronisasi blockchain gagal untuk {code}: {message}', [
+                'code' => $certificate['certificate_code'],
+                'message' => $exception->getMessage(),
+            ]);
+
+            return redirect()
+                ->to('/admin/certificates')
+                ->with('error', 'Sinkronisasi belum berhasil dikonfirmasi. Periksa layanan blockchain dan riwayat transaksi sebelum mencoba kembali.');
+        }
+
+        $databaseUpdated = $certificateModel->update($id, [
+            'transaction_hash' => $blockchainResult['transactionHash'],
+            'blockchain_status' => 'confirmed',
+            'blockchain_error' => null,
+        ]);
+
+        if ($databaseUpdated === false) {
+            log_message(
+                'critical',
+                'Sinkronisasi {code} telah dikonfirmasi blockchain, tetapi database gagal diperbarui.',
+                ['code' => $certificate['certificate_code']]
+            );
+
+            return redirect()
+                ->to('/admin/certificates')
+                ->with('error', 'Transaksi sinkronisasi telah dikonfirmasi blockchain, tetapi database gagal diperbarui. Diperlukan pemeriksaan administrator.');
+        }
+
+        return redirect()
+            ->to('/admin/certificates')
+            ->with('success', 'Sertifikat berhasil disinkronkan dan tercatat di blockchain.');
     }
 
     /**
      * Menampilkan detail sertifikat.
      */
-    public function show($id)
+    public function show(int $id)
     {
         $certificateModel = new CertificateModel();
 
@@ -260,7 +444,7 @@ class CertificateController extends BaseController
     /**
      * Menampilkan formulir perubahan metadata sertifikat.
      */
-    public function edit($id)
+    public function edit(int $id)
     {
         $certificateModel = new CertificateModel();
 
@@ -293,7 +477,7 @@ class CertificateController extends BaseController
      * Memperbarui metadata sertifikat.
      * File dan hash asli tidak dapat diubah melalui fungsi ini.
      */
-    public function update($id)
+    public function update(int $id)
     {
         $certificateModel = new CertificateModel();
 
@@ -306,8 +490,8 @@ class CertificateController extends BaseController
         }
 
         if (
-            $certificate['blockchain_status'] === 'confirmed' ||
-            $certificate['certificate_status'] === 'revoked'
+            $certificate['blockchain_status'] === 'confirmed'
+            || $certificate['certificate_status'] === 'revoked'
         ) {
             return redirect()
                 ->to('/admin/certificates')
@@ -343,12 +527,9 @@ class CertificateController extends BaseController
     }
 
     /**
-     * Mencabut sertifikat.
-     *
-     * Saat ini perubahan status masih dilakukan di MySQL.
-     * Pencabutan on-chain akan ditambahkan setelah smart contract tersedia.
+     * Mencabut sertifikat melalui smart contract.
      */
-    public function revoke($id)
+    public function revoke(int $id)
     {
         $certificateModel = new CertificateModel();
 
@@ -366,19 +547,63 @@ class CertificateController extends BaseController
                 ->with('error', 'Sertifikat sudah dicabut sebelumnya.');
         }
 
-        $certificateModel->update($id, [
+        if ($certificate['blockchain_status'] !== 'confirmed') {
+            return redirect()
+                ->to('/admin/certificates')
+                ->with('error', 'Sertifikat belum terkonfirmasi di blockchain. Sinkronkan sertifikat terlebih dahulu sebelum mencabutnya.');
+        }
+
+        // Meminta smart contract mencabut sertifikat.
+        try {
+            $blockchainService = new BlockchainApiService();
+
+            $blockchainResult = $blockchainService->revokeCertificate(
+                $certificate['certificate_code']
+            );
+
+        } catch (Throwable $exception) {
+            $certificateModel->update($id, [
+                'blockchain_error' => substr($exception->getMessage(), 0, 5000),
+            ]);
+
+            log_message('error', 'Pencabutan blockchain belum terkonfirmasi untuk {code}: {message}', [
+                'code' => $certificate['certificate_code'],
+                'message' => $exception->getMessage(),
+            ]);
+
+            return redirect()
+                ->to('/admin/certificates')
+                ->with('error', 'Pencabutan belum dapat dikonfirmasi oleh blockchain. Status sertifikat di aplikasi tidak diubah. Periksa status jaringan sebelum mencoba kembali.');
+        }
+
+        // Memperbarui MySQL hanya setelah transaksi pencabutan dikonfirmasi.
+        $databaseUpdated = $certificateModel->update($id, [
             'certificate_status' => 'revoked',
+            'revocation_transaction_hash' => $blockchainResult['transactionHash'],
+            'blockchain_error' => null,
         ]);
+
+        if ($databaseUpdated === false) {
+            log_message(
+                'critical',
+                'Pencabutan {code} sudah dikonfirmasi blockchain, tetapi database gagal diperbarui.',
+                ['code' => $certificate['certificate_code']]
+            );
+
+            return redirect()
+                ->to('/admin/certificates')
+                ->with('error', 'Pencabutan sudah dikonfirmasi blockchain, tetapi database gagal diperbarui. Jangan ulangi pencabutan sebelum dilakukan pemeriksaan administrator.');
+        }
 
         return redirect()
             ->to('/admin/certificates')
-            ->with('success', 'Status sertifikat berhasil dicabut di aplikasi. Pencatatan pencabutan ke blockchain belum tersedia.');
+            ->with('success', 'Sertifikat berhasil dicabut dan transaksi pencabutan tercatat di blockchain.');
     }
 
     /**
      * Download PDF melalui pemeriksaan akses administrator.
      */
-    public function download($id)
+    public function download(int $id)
     {
         $certificateModel = new CertificateModel();
 
@@ -410,6 +635,8 @@ class CertificateController extends BaseController
 
         return $this->response
             ->download($filePath, null)
-            ->setFileName('Sertifikat-' . $certificate['certificate_code'] . '.pdf');
+            ->setFileName(
+                'Sertifikat-' . $certificate['certificate_code'] . '.pdf'
+            );
     }
 }

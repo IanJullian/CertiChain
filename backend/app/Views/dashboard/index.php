@@ -405,6 +405,7 @@
             }
         }
     </style>
+    <link rel="stylesheet" href="/assets/css/app.css">
 </head>
 
 <body>
@@ -417,7 +418,7 @@ $userInitial = strtoupper(substr(trim($userName), 0, 1));
 
 <aside class="sidebar">
 
-    <a href="/dashboard" class="brand">
+    <a href="<?= esc(site_url('dashboard'), 'attr') ?>" class="brand">
         <span class="brand-icon">⛓</span>
         CertiChain
     </a>
@@ -425,22 +426,22 @@ $userInitial = strtoupper(substr(trim($userName), 0, 1));
     <div class="menu-label">Menu Utama</div>
 
     <nav class="sidebar-menu">
-        <a href="/dashboard" class="active">
+        <a href="<?= esc(site_url('dashboard'), 'attr') ?>" class="active">
             <span class="menu-icon">⌂</span>
             Dashboard
         </a>
 
-        <a href="#verification">
+        <a href="<?= esc(site_url('dashboard#verification'), 'attr') ?>">
             <span class="menu-icon">◈</span>
             Verifikasi Sertifikat
         </a>
 
-        <a href="#history">
+        <a href="<?= esc(site_url('dashboard#history'), 'attr') ?>">
             <span class="menu-icon">◷</span>
             Riwayat Aktivitas
         </a>
 
-        <a href="#profile">
+        <a href="<?= esc(site_url('dashboard#profile'), 'attr') ?>">
             <span class="menu-icon">♙</span>
             Profil Saya
         </a>
@@ -455,7 +456,7 @@ $userInitial = strtoupper(substr(trim($userName), 0, 1));
             </div>
         </div>
 
-        <form action="/logout" method="POST" class="logout-form">
+        <form action="<?= esc(site_url('logout'), 'attr') ?>" method="POST" class="logout-form">
             <?= csrf_field() ?>
             <button type="submit">↪ &nbsp; Keluar dari Akun</button>
         </form>
@@ -490,7 +491,7 @@ $userInitial = strtoupper(substr(trim($userName), 0, 1));
 
     <div class="row g-3">
 
-        <div class="col-md-6 col-xl-4">
+        <div class="col-md-6 col-xl-4" id="verification">
             <div class="info-card">
                 <div class="info-icon">◈</div>
                 <h3>Verifikasi Sertifikat</h3>

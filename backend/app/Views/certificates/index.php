@@ -31,6 +31,12 @@
             margin-bottom: 28px;
         }
 
+        .topbar-actions {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 9px;
+        }
+
         .topbar h1 {
             margin: 0;
             font-size: 24px;
@@ -58,10 +64,16 @@
             border: 1px solid #e9edf5;
             border-radius: 13px;
             background: white;
+            box-shadow: 0 8px 24px rgba(15, 23, 42, .04);
         }
 
         .search-box {
             max-width: 320px;
+        }
+
+        .form-control:focus {
+            border-color: #2563eb;
+            box-shadow: 0 0 0 3px rgba(37, 99, 235, .12);
         }
 
         .table {
@@ -96,6 +108,7 @@
             border-radius: 20px;
             font-size: 10px;
             font-weight: 700;
+            white-space: nowrap;
         }
 
         .status-active {
@@ -116,6 +129,26 @@
         .status-confirmed {
             background: #dbeafe;
             color: #1e40af;
+        }
+
+        .status-failed {
+            background: #fee2e2;
+            color: #b91c1c;
+        }
+
+        .action-buttons {
+            display: flex;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 5px;
+        }
+
+        .action-buttons form {
+            margin: 0;
+        }
+
+        .action-buttons .btn {
+            white-space: nowrap;
         }
 
         .empty-state {
@@ -155,11 +188,15 @@
             }
 
             .topbar .btn {
-                width: 100%;
+                flex: 1 1 100%;
             }
 
             .content-card {
                 padding: 15px;
+            }
+
+            .topbar-actions {
+                width: 100%;
             }
 
             .search-box {
@@ -167,6 +204,8 @@
             }
         }
     </style>
+
+    <link rel="stylesheet" href="/assets/css/app.css">
 </head>
 
 <body>
@@ -179,9 +218,21 @@
             <p>Kelola penerbitan dan data sertifikat digital CertiChain.</p>
         </div>
 
-        <a href="<?= esc(site_url('admin/certificates/create'), 'attr') ?>" class="btn btn-primary btn-sm px-3 py-2">
-            + Terbitkan Sertifikat
-        </a>
+        <div class="topbar-actions">
+            <a
+                href="<?= esc(site_url('admin/dashboard'), 'attr') ?>"
+                class="btn btn-outline-secondary btn-sm px-3 py-2"
+            >
+                ← Dashboard Admin
+            </a>
+
+            <a
+                href="<?= esc(site_url('admin/certificates/create'), 'attr') ?>"
+                class="btn btn-primary btn-sm px-3 py-2"
+            >
+                + Terbitkan Sertifikat
+            </a>
+        </div>
     </header>
 
     <?php if ($success = session()->getFlashdata('success')): ?>
@@ -201,6 +252,7 @@
         <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
             <div>
                 <h2 class="fs-6 fw-bold mb-1">Daftar Sertifikat</h2>
+
                 <p class="text-secondary mb-0" style="font-size: 12px;">
                     Seluruh sertifikat yang diterbitkan melalui sistem.
                 </p>
@@ -263,45 +315,95 @@
 
                                 <td>
                                     <?php if ($certificate['certificate_status'] === 'active'): ?>
-                                        <span class="badge-status status-active">Aktif</span>
+
+                                        <span class="badge-status status-active">
+                                            Aktif
+                                        </span>
+
                                     <?php else: ?>
-                                        <span class="badge-status status-revoked">Dicabut</span>
+
+                                        <span class="badge-status status-revoked">
+                                            Dicabut
+                                        </span>
+
                                     <?php endif; ?>
                                 </td>
 
                                 <td>
                                     <?php if ($certificate['blockchain_status'] === 'confirmed'): ?>
-                                        <span class="badge-status status-confirmed">Tercatat</span>
+
+                                        <span class="badge-status status-confirmed">
+                                            Tercatat
+                                        </span>
+
                                     <?php elseif ($certificate['blockchain_status'] === 'failed'): ?>
-                                        <span class="badge-status status-revoked">Gagal</span>
+
+                                        <span
+                                            class="badge-status status-failed"
+                                            title="<?= esc($certificate['blockchain_error'] ?? '', 'attr') ?>"
+                                        >
+                                            Gagal
+                                        </span>
+
                                     <?php else: ?>
-                                        <span class="badge-status status-pending">Menunggu</span>
+
+                                        <span class="badge-status status-pending">
+                                            Menunggu
+                                        </span>
+
                                     <?php endif; ?>
                                 </td>
 
                                 <td>
-                                    <div class="d-flex gap-1">
+                                    <div class="action-buttons">
 
                                         <a
                                             href="<?= esc(site_url('admin/certificates/' . (int) $certificate['id']), 'attr') ?>"
                                             class="btn btn-sm btn-outline-primary"
-                                            title="Detail"
+                                            title="Lihat detail sertifikat"
                                         >
                                             Detail
                                         </a>
 
                                         <?php if (
-                                            $certificate['blockchain_status'] !== 'confirmed' &&
-                                            $certificate['certificate_status'] !== 'revoked'
+                                            $certificate['blockchain_status'] !== 'confirmed'
+                                            && $certificate['certificate_status'] !== 'revoked'
                                         ): ?>
 
                                             <a
                                                 href="<?= esc(site_url('admin/certificates/' . (int) $certificate['id'] . '/edit'), 'attr') ?>"
                                                 class="btn btn-sm btn-outline-secondary"
-                                                title="Edit"
+                                                title="Edit sertifikat"
                                             >
                                                 Edit
                                             </a>
+
+                                        <?php endif; ?>
+
+                                        <?php if (
+                                            in_array(
+                                                $certificate['blockchain_status'],
+                                                ['pending', 'failed'],
+                                                true
+                                            )
+                                            && $certificate['certificate_status'] !== 'revoked'
+                                        ): ?>
+
+                                            <form
+                                                action="<?= esc(site_url('admin/certificates/' . (int) $certificate['id'] . '/sync'), 'attr') ?>"
+                                                method="post"
+                                                onsubmit="return confirm('Sinkronkan sertifikat ini dengan blockchain?');"
+                                            >
+                                                <?= csrf_field() ?>
+
+                                                <button
+                                                    type="submit"
+                                                    class="btn btn-sm btn-outline-success"
+                                                    title="Sinkronisasi sertifikat ke blockchain"
+                                                >
+                                                    Sinkronkan
+                                                </button>
+                                            </form>
 
                                         <?php endif; ?>
 
@@ -330,7 +432,10 @@
                     Mulai dengan membuat sertifikat digital pertama.
                 </p>
 
-                <a href="<?= esc(site_url('admin/certificates/create'), 'attr') ?>" class="btn btn-primary btn-sm px-4">
+                <a
+                    href="<?= esc(site_url('admin/certificates/create'), 'attr') ?>"
+                    class="btn btn-primary btn-sm px-4"
+                >
                     Terbitkan Sertifikat Pertama
                 </a>
             </div>
@@ -351,10 +456,14 @@
     if (searchInput) {
         searchInput.addEventListener('input', function () {
             const keyword = this.value.toLowerCase();
-            const rows = document.querySelectorAll('#certificateTable tbody tr');
+
+            const rows = document.querySelectorAll(
+                '#certificateTable tbody tr'
+            );
 
             rows.forEach(function (row) {
                 const text = row.textContent.toLowerCase();
+
                 row.style.display = text.includes(keyword) ? '' : 'none';
             });
         });

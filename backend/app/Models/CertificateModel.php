@@ -9,8 +9,7 @@ class CertificateModel extends Model
     protected $table            = 'certificates';
     protected $primaryKey       = 'id';
     protected $useAutoIncrement = true;
-
-    protected $returnType = 'array';
+    protected $returnType       = 'array';
 
     protected $useTimestamps = true;
     protected $createdField  = 'created_at';
@@ -24,7 +23,9 @@ class CertificateModel extends Model
         'file_path',
         'file_hash',
         'transaction_hash',
+        'revocation_transaction_hash',
         'blockchain_status',
+        'blockchain_error',
         'certificate_status',
         'issued_by',
     ];
