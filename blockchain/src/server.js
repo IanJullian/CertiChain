@@ -202,7 +202,7 @@ async function readJsonBody(request) {
 function validateCertificateCode(value) {
     if (
         typeof value !== "string" ||
-        !/^[A-Za-z0-9_-]{1,50}$/.test(value)
+        !/^CERT-[0-9]{8}-[A-F0-9]{6}$/.test(value)
     ) {
         throw new ApiError(
             400,

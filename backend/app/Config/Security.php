@@ -7,80 +7,46 @@ use CodeIgniter\Config\BaseConfig;
 class Security extends BaseConfig
 {
     /**
-     * --------------------------------------------------------------------------
-     * CSRF Protection Method
-     * --------------------------------------------------------------------------
+     * CSRF Protection Method.
      *
-     * Protection Method for Cross Site Request Forgery protection.
-     *
-     * @var string 'cookie' or 'session'
+     * Menggunakan session-based CSRF protection
+     * karena aplikasi menggunakan session untuk autentikasi.
      */
-    public string $csrfProtection = 'cookie';
+    public string $csrfProtection = 'session';
 
     /**
-     * --------------------------------------------------------------------------
-     * CSRF Token Randomization
-     * --------------------------------------------------------------------------
-     *
-     * Randomize the CSRF Token for added security.
+     * Token randomization.
      */
     public bool $tokenRandomize = false;
 
     /**
-     * --------------------------------------------------------------------------
-     * CSRF Token Name
-     * --------------------------------------------------------------------------
-     *
-     * Token name for Cross Site Request Forgery protection.
+     * CSRF Token Name.
      */
     public string $tokenName = 'csrf_test_name';
 
     /**
-     * --------------------------------------------------------------------------
-     * CSRF Header Name
-     * --------------------------------------------------------------------------
-     *
-     * Header name for Cross Site Request Forgery protection.
+     * CSRF Header Name.
      */
     public string $headerName = 'X-CSRF-TOKEN';
 
     /**
-     * --------------------------------------------------------------------------
-     * CSRF Cookie Name
-     * --------------------------------------------------------------------------
-     *
-     * Cookie name for Cross Site Request Forgery protection.
+     * Cookie Name.
+     * Tidak digunakan ketika metode session aktif.
      */
     public string $cookieName = 'csrf_cookie_name';
 
     /**
-     * --------------------------------------------------------------------------
-     * CSRF Expires
-     * --------------------------------------------------------------------------
-     *
-     * Expiration time for Cross Site Request Forgery protection cookie.
-     *
-     * Defaults to two hours (in seconds).
+     * CSRF token expiration dalam detik.
      */
     public int $expires = 7200;
 
     /**
-     * --------------------------------------------------------------------------
-     * CSRF Regenerate
-     * --------------------------------------------------------------------------
-     *
-     * Regenerate CSRF Token on every submission.
+     * Regenerasi token setelah setiap submission.
      */
     public bool $regenerate = true;
 
     /**
-     * --------------------------------------------------------------------------
-     * CSRF Redirect
-     * --------------------------------------------------------------------------
-     *
-     * Redirect to previous page with error on failure.
-     *
-     * @see https://codeigniter4.github.io/userguide/libraries/security.html#redirection-on-failure
+     * Redirect saat CSRF validation gagal di production.
      */
     public bool $redirect = (ENVIRONMENT === 'production');
 }
